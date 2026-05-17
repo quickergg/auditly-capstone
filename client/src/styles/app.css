@@ -170,6 +170,7 @@ body.sidebar-collapsed .sb-user { justify-content: center; padding: 10px; }
 .stat .delta { font-size: 11px; color: var(--fg-3); margin-top: 6px; }
 
 @media (max-width: 1100px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 960px)  { .questionnaire-layout--with-sidebar { grid-template-columns: 1fr !important; } .item-analysis-sidebar { display: none; } }
 @media (max-width: 640px)  { .app { grid-template-columns: 1fr; } .sidebar { display: none; } .stats { grid-template-columns: 1fr; } }
 
 /* ===== rows / tables ===== */
@@ -187,6 +188,31 @@ body.sidebar-collapsed .sb-user { justify-content: center; padding: 10px; }
 .tbl-row .nm { font-weight: 700; color: var(--moss); }
 .tbl-row .meta { color: var(--fg-3); }
 .tbl-row .pc { font-weight: 800; color: var(--moss); }
+.tbl-row.clickable { cursor: pointer; transition: background 120ms ease; }
+.tbl-row.clickable:hover { background: var(--mint); }
+
+/* overflow / three-dot menu */
+.overflow-btn {
+  background: none; border: 0; cursor: pointer;
+  padding: 6px 8px; border-radius: 8px;
+  color: var(--fg-3); font-size: 18px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.overflow-btn:hover { background: var(--paper); color: var(--moss); }
+.overflow-menu {
+  position: absolute; right: 0; top: calc(100% + 4px);
+  background: #fff; border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  min-width: 140px; z-index: 200; overflow: hidden;
+}
+.overflow-menu button {
+  display: block; width: 100%; text-align: left;
+  padding: 10px 14px; font-size: 13px; font-weight: 600;
+  background: none; border: 0; cursor: pointer; color: var(--fg-2);
+}
+.overflow-menu button:hover { background: var(--mint); color: var(--moss); }
+.overflow-menu button.danger { color: var(--error); }
+.overflow-menu button.danger:hover { background: var(--error-tint); }
 
 /* status pills */
 .pill { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
@@ -287,3 +313,118 @@ body.sidebar-collapsed .sb-user { justify-content: center; padding: 10px; }
 .class-card .stat-mini .v { font-size: 22px; font-weight: 800; color: var(--moss); }
 .class-card .stat-mini .l { font-size: 11px; color: var(--fg-3); }
 .class-card .link { color: var(--sage); font-size: 13px; font-weight: 700; margin-top: 14px; display: inline-block; }
+
+/* ===== Questionnaire two-column layout ===== */
+.questionnaire-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.questionnaire-layout--with-sidebar { grid-template-columns: 1fr 280px; }
+.item-analysis-sidebar { position: sticky; top: 20px; }
+
+/* ===== Page header actions ===== */
+.page-header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ===== Outline button (toggle) ===== */
+.btn-outline {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: 1.5px solid var(--border-mint);
+  color: var(--fg-2); cursor: pointer; font-family: inherit;
+  font-weight: 700; border-radius: 8px; transition: all 120ms ease;
+}
+.btn-outline:hover { background: var(--mint); border-color: var(--sage); color: var(--moss); }
+.btn-outline.active {
+  background: var(--mint); border-color: var(--sage);
+  color: var(--moss);
+}
+
+/* ===== Questionnaire table rows ===== */
+.q-row td { border-bottom: 1px solid var(--n-200); vertical-align: middle; }
+.q-row:last-child td { border-bottom: 0; }
+.q-row--selected td { background: var(--sage-12); }
+.q-num { font-size: 12px; font-weight: 700; color: var(--fg-3); }
+
+/* ===== EditableCell — Excel-style inline table cells ===== */
+.ec-cell {
+  padding: 0;
+  border-bottom: 1px solid var(--n-200);
+  vertical-align: middle;
+}
+.ec-cell--view {
+  padding: 10px;
+  cursor: text;
+  min-height: 44px;
+  transition: background 0.1s;
+  display: table-cell;
+}
+.ec-cell--view:hover { background: var(--mint); }
+.ec-cell--view:focus { outline: none; background: var(--mint); }
+.ec-cell--active {
+  outline: 2px solid var(--sage);
+  outline-offset: -2px;
+  background: #fff;
+  padding: 2px;
+}
+.ec-cell--textarea { vertical-align: top; }
+
+.ec-input {
+  width: 100%; border: none; outline: none;
+  font-size: 14px; font-family: inherit;
+  background: transparent; padding: 8px 10px;
+  resize: none; line-height: 1.5; color: var(--fg-1);
+}
+.ec-select {
+  width: 100%; border: none; outline: none;
+  font-size: 14px; font-family: inherit;
+  background: transparent; padding: 8px 10px;
+  cursor: pointer; color: var(--fg-1);
+}
+.ec-placeholder { color: var(--fg-4); font-style: italic; font-size: 13px; }
+
+/* ===== Answer pill (view-mode badge) ===== */
+.answer-pill {
+  display: inline-block;
+  background: var(--success-tint); color: var(--moss);
+  border-radius: 999px; padding: 2px 10px;
+  font-weight: 700; font-size: 13px;
+}
+.answer-pill:not([data-set="true"]) { background: var(--paper); color: var(--fg-4); }
+
+/* ===== Difficulty badge ===== */
+.diff-badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.diff-badge--easy   { background: #dcfce7; color: #16a34a; }
+.diff-badge--medium { background: #fff7ed; color: #c2410c; }
+.diff-badge--hard   { background: #fee2e2; color: #dc2626; }
+
+/* ===== Drag handle ===== */
+.drag-handle {
+  color: var(--fg-4); cursor: grab; font-size: 16px;
+  text-align: center; padding: 0 8px; user-select: none;
+}
+.drag-handle:hover { color: var(--moss); }
+.drag-handle:active { cursor: grabbing; }
+
+/* ===== Bulk action bar ===== */
+.bulk-bar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px; background: var(--paper);
+  border: 1px solid var(--border-soft); border-radius: 8px;
+  margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--fg-1);
+}
+
+/* ===== Small utility buttons ===== */
+.btn-ghost {
+  background: none; border: 0; cursor: pointer; padding: 6px 10px;
+  border-radius: 8px; font-size: 13px; font-weight: 700;
+  color: var(--fg-2); font-family: inherit; transition: background 100ms ease;
+}
+.btn-ghost:hover { background: var(--mint); color: var(--moss); }
+.btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+.btn-danger-outline {
+  background: none; border: 1.5px solid var(--error); color: var(--error);
+  cursor: pointer; padding: 6px 12px; border-radius: 8px;
+  font-size: 12px; font-weight: 700; font-family: inherit; transition: background 100ms ease;
+}
+.btn-danger-outline:hover { background: var(--error-tint); }

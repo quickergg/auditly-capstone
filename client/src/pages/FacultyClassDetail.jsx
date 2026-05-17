@@ -1,13 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../api/client';
-
-const PencilIcon = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-  </svg>
-);
+import { useClickOutside } from '../hooks/useClickOutside';
 
 export default function FacultyClassDetail() {
   const { id } = useParams();
@@ -23,6 +17,11 @@ export default function FacultyClassDetail() {
   const [editingStudent, setEditingStudent] = useState(null);
   const [editStudentForm, setEditStudentForm] = useState({ name: '', email: '' });
   const [editStudentErr, setEditStudentErr] = useState('');
+
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const menuRef = useRef(null);
+  const closeMenu = useCallback(() => setOpenMenuId(null), []);
+  useClickOutside(menuRef, closeMenu);
 
   async function load() {
     const [k, s] = await Promise.all([
@@ -53,12 +52,14 @@ export default function FacultyClassDetail() {
   }
 
   async function removeStudent(sid) {
+    setOpenMenuId(null);
     if (!confirm('Permanently remove this student from the class? This cannot be undone.')) return;
     await api.delete(`/classes/${id}/students/${sid}`);
     load();
   }
 
   function openEditStudent(s) {
+    setOpenMenuId(null);
     setEditStudentErr('');
     setEditingStudent(s);
     setEditStudentForm({ name: s.name, email: s.email || '' });
@@ -138,8 +139,11 @@ export default function FacultyClassDetail() {
 
       <div className="card" id="student-table">
         <div className="row-flex">
-          <input style={{ background: 'var(--paper)', border: '1.5px solid var(--mint)', borderRadius: 10, padding: 12, flex: 1, minWidth: 200 }}
-                 placeholder="Search student name or number…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input
+            style={{ background: 'var(--paper)', border: '1.5px solid var(--mint)', borderRadius: 10, padding: 12, flex: 1, minWidth: 200 }}
+            placeholder="Search student name or number…"
+            value={search} onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
         {passFilter && (
           <div className="row-flex" style={{ marginTop: 12 }}>
@@ -151,8 +155,8 @@ export default function FacultyClassDetail() {
           </div>
         )}
         <div className="tbl" style={{ marginTop: 16 }}>
-          <div className="tbl-head" style={{ gridTemplateColumns: '40px 2fr 1.2fr 1.5fr 1fr 1fr' }}>
-            <div>#</div><div>Student Name</div><div>Student No.</div><div>Email</div><div>Status</div><div>Action</div>
+          <div className="tbl-head" style={{ gridTemplateColumns: '40px 2fr 1.2fr 1.5fr 1fr 48px' }}>
+            <div>#</div><div>Student Name</div><div>Student No.</div><div>Email</div><div>Status</div><div />
           </div>
           {filtered.length === 0 ? (
             <div className="muted" style={{ padding: 14 }}>
@@ -160,19 +164,41 @@ export default function FacultyClassDetail() {
             </div>
           ) : (
             filtered.map((s, i) => (
-              <div className="tbl-row" key={s.student_id} style={{ gridTemplateColumns: '40px 2fr 1.2fr 1.5fr 1fr 1fr' }}>
+              <div className="tbl-row" key={s.student_id}
+                   style={{ gridTemplateColumns: '40px 2fr 1.2fr 1.5fr 1fr 48px' }}>
                 <div className="meta">{i + 1}</div>
                 <div className="nm">{s.name}</div>
                 <div className="meta">{s.student_number}</div>
                 <div className="meta">{s.email || '—'}</div>
-                <div><span className={'pill ' + (s.is_active ? 'success' : 'muted')}>{s.is_active ? 'Active' : 'Inactive'}</span></div>
-                <div className="row-flex" style={{ gap: 6 }}>
-                  <button className="btn btn-secondary" style={{ padding: '6px 8px', fontSize: 12 }}
-                          title="Edit student" onClick={() => openEditStudent(s)}>
-                    <PencilIcon />
+                <div>
+                  <span className={'pill ' + (s.is_active ? 'success' : 'muted')}>
+                    {s.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+
+                {/* ⋮ overflow menu */}
+                <div ref={openMenuId === s.student_id ? menuRef : null}
+                     style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
+                  <button
+                    className="overflow-btn"
+                    title="More actions"
+                    onClick={() => setOpenMenuId(openMenuId === s.student_id ? null : s.student_id)}
+                  >
+                    ⋮
                   </button>
-                  <button className="btn btn-danger" style={{ padding: '6px 12px', fontSize: 12 }}
-                          onClick={() => removeStudent(s.student_id)}>Remove</button>
+                  {openMenuId === s.student_id && (
+                    <div className="overflow-menu">
+                      <button onClick={() => { setOpenMenuId(null); nav(`/faculty/results`); }}>
+                        View Results
+                      </button>
+                      <button onClick={() => openEditStudent(s)}>
+                        Edit
+                      </button>
+                      <button className="danger" onClick={() => removeStudent(s.student_id)}>
+                        Remove from Class
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))

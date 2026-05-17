@@ -64,7 +64,7 @@ export default function FacultyExamDetail() {
           <div className="sub">{exam.subject} · {exam.total_items} items · {sheets.length} sheets uploaded</div>
         </div>
         <div className="row-flex">
-          <button className="btn btn-secondary" onClick={() => nav(`/faculty/exams/${id}/key`)}>Edit Key</button>
+          <button className="btn btn-secondary" onClick={() => nav(`/faculty/exams/${id}/questionnaire`)}>Edit Key</button>
           <button className="btn btn-secondary" onClick={() => nav(`/faculty/exams/${id}/results`)}>View Results →</button>
         </div>
       </div>

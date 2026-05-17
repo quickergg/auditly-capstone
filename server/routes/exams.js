@@ -166,6 +166,64 @@ router.put('/:id/answer-key', requireRole('Faculty'), async (req, res) => {
   }
 });
 
+// ---- ITEM ANALYSIS ----
+router.get('/:id/item-analysis', requireRole('Faculty'), async (req, res) => {
+  const examId = Number(req.params.id);
+  const [own] = await pool.query(
+    'SELECT exam_id FROM examinations WHERE exam_id = ? AND faculty_id = ?',
+    [examId, req.user.subId]
+  );
+  if (!own[0]) return res.status(404).json({ error: 'Exam not found' });
+
+  const [keys] = await pool.query(
+    'SELECT item_number, correct_answer FROM answer_keys WHERE exam_id = ? ORDER BY item_number',
+    [examId]
+  );
+  if (keys.length === 0) return res.json({ items: [] });
+
+  const keyMap = Object.fromEntries(keys.map((k) => [k.item_number, k.correct_answer]));
+
+  const [logs] = await pool.query(
+    `SELECT opl.extracted_answers
+     FROM omr_processing_logs opl
+     JOIN answer_sheets s ON s.sheet_id = opl.sheet_id
+     WHERE s.exam_id = ? AND s.is_processed = TRUE AND opl.processing_status = 'success'`,
+    [examId]
+  );
+
+  const errorCounts = {};
+  const totalCounts = {};
+
+  for (const log of logs) {
+    let answers;
+    try {
+      answers = typeof log.extracted_answers === 'string'
+        ? JSON.parse(log.extracted_answers)
+        : log.extracted_answers;
+    } catch { continue; }
+    if (!Array.isArray(answers)) continue;
+    for (const ans of answers) {
+      const n = ans.item;
+      if (!keyMap[n]) continue;
+      totalCounts[n] = (totalCounts[n] || 0) + 1;
+      if (ans.answer !== keyMap[n]) errorCounts[n] = (errorCounts[n] || 0) + 1;
+    }
+  }
+
+  const items = keys.map((k) => {
+    const total  = totalCounts[k.item_number] || 0;
+    const errors = errorCounts[k.item_number] || 0;
+    return {
+      item_number:     k.item_number,
+      error_count:     errors,
+      total_responses: total,
+      error_rate:      total > 0 ? Math.round((errors / total) * 100) : null,
+    };
+  });
+
+  res.json({ items });
+});
+
 router.post('/:id/archive', requireRole('Faculty'), async (req, res) => {
   await pool.query(
     'UPDATE examinations SET is_archived = TRUE WHERE exam_id = ? AND faculty_id = ?',

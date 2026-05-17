@@ -1,22 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
-
-const PencilIcon = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-  </svg>
-);
-
-const TrashIcon = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="3 6 5 6 21 6"/>
-    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-    <path d="M10 11v6"/><path d="M14 11v6"/>
-    <path d="M9 6V4h6v2"/>
-  </svg>
-);
 
 export default function FacultyExams() {
   const nav = useNavigate();
@@ -33,6 +17,21 @@ export default function FacultyExams() {
   const [editForm, setEditForm] = useState({});
   const [editErr, setEditErr] = useState('');
 
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const menuRef = useRef(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    if (openMenuId === null) return;
+    function handleClickOutside(e) {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openMenuId]);
+
   async function load() {
     const [e, c] = await Promise.all([api.get('/exams'), api.get('/classes')]);
     setExams(e.data.exams);
@@ -47,14 +46,14 @@ export default function FacultyExams() {
     try {
       const { data } = await api.post('/exams', form);
       setShowCreate(false);
-      nav(`/faculty/exams/${data.exam_id}/key`);
+      nav(`/faculty/exams/${data.exam_id}/questionnaire`);
     } catch (ex) {
       setErr(ex.response?.data?.error || 'Failed');
     }
   }
 
-  function startEdit(exam, e) {
-    e.stopPropagation();
+  function startEdit(exam) {
+    setOpenMenuId(null);
     setEditErr('');
     setEditingExam(exam);
     setEditForm({
@@ -80,8 +79,8 @@ export default function FacultyExams() {
     }
   }
 
-  async function deleteExam(exam, e) {
-    e.stopPropagation();
+  async function deleteExam(exam) {
+    setOpenMenuId(null);
     if (!confirm(`Delete "${exam.title}"? This cannot be undone.`)) return;
     try {
       await api.delete(`/exams/${exam.exam_id}`);
@@ -116,33 +115,39 @@ export default function FacultyExams() {
         <div className="card">
           <h4>All Examinations</h4>
           <div className="tbl" style={{ marginTop: 16 }}>
-            <div className="tbl-head" style={{ gridTemplateColumns: '2fr 1.2fr 1fr 1fr 1fr' }}>
-              <div>Title</div><div>Subject</div><div>Items</div><div>Date</div><div>Action</div>
+            <div className="tbl-head" style={{ gridTemplateColumns: '2fr 1.2fr 1fr 1fr 40px' }}>
+              <div>Title</div><div>Subject</div><div>Items</div><div>Date</div><div />
             </div>
-            {exams.map((e) => (
-              <div className="tbl-row" key={e.exam_id} style={{ gridTemplateColumns: '2fr 1.2fr 1fr 1fr 1fr' }}>
+            {exams.map((exam) => (
+              <div
+                className="tbl-row clickable"
+                key={exam.exam_id}
+                style={{ gridTemplateColumns: '2fr 1.2fr 1fr 1fr 40px' }}
+                onClick={() => nav(`/faculty/exams/${exam.exam_id}/questionnaire`)}
+              >
                 <div className="nm">
-                  {e.title}
-                  {e.is_archived ? <span className="pill muted" style={{ marginLeft: 8 }}>Archived</span> : null}
+                  {exam.title}
+                  {exam.is_archived ? <span className="pill muted" style={{ marginLeft: 8 }}>Archived</span> : null}
                 </div>
-                <div className="meta">{e.subject}</div>
-                <div className="meta">{e.total_items}</div>
-                <div className="meta">{new Date(e.date_administered).toLocaleDateString()}</div>
-                <div className="row-flex" style={{ gap: 6 }}>
-                  <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 12 }}
-                          onClick={() => nav(`/faculty/exams/${e.exam_id}/questionnaire`)}>Questions</button>
-                  <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 12 }}
-                          onClick={() => nav(`/faculty/exams/${e.exam_id}/key`)}>Key</button>
-                  <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: 12 }}
-                          onClick={() => nav(`/faculty/exams/${e.exam_id}`)}>Sheets</button>
-                  <button className="btn btn-secondary" style={{ padding: '6px 8px', fontSize: 12 }}
-                          title="Edit exam" onClick={(ev) => startEdit(e, ev)}>
-                    <PencilIcon />
+                <div className="meta">{exam.subject}</div>
+                <div className="meta">{exam.total_items}</div>
+                <div className="meta">{new Date(exam.date_administered).toLocaleDateString()}</div>
+
+                {/* ⋮ menu — stopPropagation so row click doesn't fire */}
+                <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+                  <button
+                    className="overflow-btn"
+                    title="More actions"
+                    onClick={() => setOpenMenuId(openMenuId === exam.exam_id ? null : exam.exam_id)}
+                  >
+                    ⋮
                   </button>
-                  <button className="btn btn-danger" style={{ padding: '6px 8px', fontSize: 12 }}
-                          title="Delete exam" onClick={(ev) => deleteExam(e, ev)}>
-                    <TrashIcon />
-                  </button>
+                  {openMenuId === exam.exam_id && (
+                    <div className="overflow-menu" ref={menuRef}>
+                      <button onClick={() => startEdit(exam)}>Edit</button>
+                      <button className="danger" onClick={() => deleteExam(exam)}>Delete</button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

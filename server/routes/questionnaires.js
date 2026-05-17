@@ -1,10 +1,17 @@
 /**
  * /api/questionnaires — questionnaire upload, OCR extraction, item management
  *
- *   GET   /api/questionnaires/:examId                    Faculty  (list items)
- *   POST  /api/questionnaires/:examId/upload-questions   Faculty  (parse doc → preview)
- *   POST  /api/questionnaires/:examId/confirm-upload     Faculty  (save parsed items)
- *   PUT   /api/questionnaires/:examId/items              Faculty  (save all items + order)
+ *   GET   /api/questionnaires/:examId                       Faculty  (list items)
+ *   POST  /api/questionnaires/:examId/upload-questions      Faculty  (parse doc → preview)
+ *   POST  /api/questionnaires/:examId/confirm-upload        Faculty  (save parsed items)
+ *   PUT   /api/questionnaires/:examId/items                 Faculty  (save all items + order)
+ *   POST  /api/questionnaires/:examId/items/new             Faculty  (create one item)
+ *   PATCH /api/questionnaires/:examId/items/:questionnaireId Faculty  (update one field)
+ *
+ * DB migration required for new fields:
+ *   ALTER TABLE questionnaires
+ *     ADD COLUMN correct_answer_label TEXT NULL AFTER correct_answer,
+ *     ADD COLUMN difficulty ENUM('Easy','Medium','Hard') NULL AFTER correct_answer_label;
  */
 'use strict';
 
@@ -55,7 +62,7 @@ router.get('/:examId', async (req, res) => {
   const [items] = await pool.query(
     `SELECT questionnaire_id, item_number, question_text,
             choice_a, choice_b, choice_c, choice_d, choice_e,
-            correct_answer, topic_category
+            correct_answer, correct_answer_label, topic_category, difficulty
      FROM questionnaires
      WHERE exam_id = ?
      ORDER BY item_number`,
@@ -193,6 +200,110 @@ router.put('/:examId/items', async (req, res) => {
   } finally {
     conn.release();
   }
+});
+
+// ── PUT /api/questionnaires/:examId/reorder ────────────────────────────────
+// Body: { orderedIds: ["12", "7", "31", ...] }  ← questionnaire_ids in new display order
+// Updates item_number for each row without touching any other field.
+router.put('/:examId/reorder', async (req, res) => {
+  const { orderedIds } = req.body || {};
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0)
+    return res.status(400).json({ error: 'orderedIds[] required' });
+
+  if (!(await ownsExam(req.params.examId, req.user.subId)))
+    return res.status(404).json({ error: 'Exam not found' });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    for (let i = 0; i < orderedIds.length; i++) {
+      await conn.query(
+        'UPDATE questionnaires SET item_number=? WHERE questionnaire_id=? AND exam_id=?',
+        [i + 1, orderedIds[i], req.params.examId],
+      );
+    }
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (err) {
+    await conn.rollback();
+    console.error(err);
+    res.status(500).json({ error: 'Reorder failed' });
+  } finally {
+    conn.release();
+  }
+});
+
+// ── POST /api/questionnaires/:examId/items/new ─────────────────────────────
+// Creates a single new item appended after the current last item.
+// Body: { question_text?, correct_answer?, correct_answer_label?, topic_category?, difficulty? }
+// Returns: { questionnaire_id, item_number }
+router.post('/:examId/items/new', async (req, res) => {
+  if (!(await ownsExam(req.params.examId, req.user.subId)))
+    return res.status(404).json({ error: 'Exam not found' });
+
+  const { question_text, correct_answer, correct_answer_label, topic_category, difficulty } =
+    req.body || {};
+
+  const [[{ maxNum }]] = await pool.query(
+    'SELECT COALESCE(MAX(item_number), 0) AS maxNum FROM questionnaires WHERE exam_id=?',
+    [req.params.examId],
+  );
+
+  const ca = correct_answer && ['A', 'B', 'C', 'D', 'E'].includes(correct_answer)
+    ? correct_answer : null;
+  const diff = difficulty && ['Easy', 'Medium', 'Hard'].includes(difficulty) ? difficulty : null;
+
+  const [result] = await pool.query(
+    `INSERT INTO questionnaires
+       (exam_id, item_number, question_text, correct_answer,
+        correct_answer_label, topic_category, difficulty)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [req.params.examId, maxNum + 1, question_text || null, ca,
+     correct_answer_label || null, topic_category || null, diff],
+  );
+
+  res.json({ questionnaire_id: result.insertId, item_number: maxNum + 1 });
+});
+
+// ── PATCH /api/questionnaires/:examId/items/:questionnaireId ───────────────
+// Updates one or more fields on a single item.
+// Body: any subset of { question_text, correct_answer, correct_answer_label,
+//                        topic_category, difficulty }
+router.patch('/:examId/items/:questionnaireId', async (req, res) => {
+  if (!(await ownsExam(req.params.examId, req.user.subId)))
+    return res.status(404).json({ error: 'Exam not found' });
+
+  const ALLOWED = new Set([
+    'question_text', 'correct_answer', 'correct_answer_label', 'topic_category', 'difficulty',
+  ]);
+
+  const updates = {};
+  for (const [k, v] of Object.entries(req.body || {})) {
+    if (ALLOWED.has(k)) updates[k] = v == null ? null : v;
+  }
+
+  if (Object.keys(updates).length === 0)
+    return res.status(400).json({ error: 'No valid fields provided' });
+
+  if (updates.correct_answer !== undefined) {
+    updates.correct_answer = ['A', 'B', 'C', 'D', 'E'].includes(updates.correct_answer)
+      ? updates.correct_answer : null;
+  }
+  if (updates.difficulty !== undefined) {
+    updates.difficulty = ['Easy', 'Medium', 'Hard'].includes(updates.difficulty)
+      ? updates.difficulty : null;
+  }
+
+  const sets = Object.keys(updates).map((k) => `\`${k}\`=?`).join(', ');
+  const vals = [...Object.values(updates), req.params.questionnaireId, req.params.examId];
+
+  await pool.query(
+    `UPDATE questionnaires SET ${sets}
+     WHERE questionnaire_id=? AND exam_id=?`,
+    vals,
+  );
+
+  res.json({ ok: true });
 });
 
 module.exports = router;
