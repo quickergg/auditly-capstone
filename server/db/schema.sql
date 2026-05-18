@@ -129,6 +129,8 @@ CREATE TABLE questionnaires (
   choice_d         TEXT         NULL,
   choice_e         TEXT         NULL,  -- only present for 5-choice questions
   correct_answer   CHAR(1)      NULL,  -- NULL until faculty fills in the key
+  correct_answer_label TEXT         NULL,   -- ← add this
+  difficulty           ENUM('Easy','Medium','Hard') NULL,  -- ← add this
   topic_category   VARCHAR(255) NULL,
   CONSTRAINT fk_q_exam FOREIGN KEY (exam_id) REFERENCES examinations(exam_id) ON DELETE CASCADE,
   CONSTRAINT chk_q_ca CHECK (correct_answer IN ('A','B','C','D','E') OR correct_answer IS NULL),

@@ -1,7 +1,7 @@
 {
-  "name": "auditly-backend",
+  "name": "auditly-server",
   "version": "1.0.0",
-  "description": "AUDITLY Backend - Express.js API for the Qualifying Exam Checker",
+  "description": "AUDITLY server - Express.js API for the Qualifying Exam Checker",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
